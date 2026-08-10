@@ -5,6 +5,11 @@
 export const PALACE_DATA_PLACEHOLDER = "<!--OMO_PALACE_DATA-->"
 export const PALACE_DATA_ELEMENT_ID = "omo-palace-data"
 
+// The people tab and panel are stripped verbatim by the generator when `memory.people.enabled`
+// is false, so a disabled people layer leaves no tab, no panel and no payload behind.
+export const PALACE_PEOPLE_TAB = `<button class="tab" data-tab="people" type="button">People</button>`
+export const PALACE_PEOPLE_PANEL = `<section id="panel-people" hidden></section>`
+
 export const PALACE_TEMPLATE = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -221,6 +226,38 @@ body {
   padding: var(--space-4);
   text-align: center;
 }
+.person {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: var(--space-3);
+  overflow: hidden;
+  background: var(--panel);
+}
+.person-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.person-name { color: var(--text); font-size: var(--text-md); }
+.person-slug { color: var(--text-dim); font-size: var(--text-sm); }
+.edges { list-style: none; padding: var(--space-2) var(--space-3); }
+.edge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+.edge-predicate {
+  color: var(--accent);
+  letter-spacing: 0.04em;
+}
+.edge-arrow { color: var(--text-dim); }
 .footer {
   padding: var(--space-3) var(--space-5);
   border-top: 1px solid var(--border);
@@ -245,12 +282,14 @@ body {
     <button class="tab" data-tab="external" type="button">External</button>
     <button class="tab" data-tab="history" type="button">History</button>
     <button class="tab" data-tab="reflection" type="button">Reflection</button>
+    ${PALACE_PEOPLE_TAB}
   </nav>
   <main class="main">
     <section id="panel-core"></section>
     <section id="panel-external" hidden></section>
     <section id="panel-history" hidden></section>
     <section id="panel-reflection" hidden></section>
+    ${PALACE_PEOPLE_PANEL}
   </main>
   <footer class="footer" id="footer"></footer>
 </div>
@@ -382,10 +421,56 @@ body {
     root.appendChild(runs);
   };
 
+  var renderPeople = function (root, section) {
+    if (!root) return;
+    var nodes = (section && section.nodes) || [];
+    var edges = (section && section.edges) || [];
+    if (nodes.length === 0) { root.appendChild(el('div', 'empty', 'No people recorded')); return; }
+    root.appendChild(el('div', 'panel-title', 'People graph'));
+    nodes.forEach(function (node) {
+      var card = el('article', 'person');
+      var head = el('div', 'person-head');
+      head.appendChild(el('span', 'person-name', node.displayName));
+      head.appendChild(el('span', 'person-slug', node.path));
+      if (node.kind) head.appendChild(pill(node.kind));
+      (node.aliases || []).forEach(function (alias) { head.appendChild(pill(alias, 'plain')); });
+      head.appendChild(pill(node.state, stateVariant(node.state)));
+      card.appendChild(head);
+      var outgoing = edges.filter(function (edge) { return edge.source === node.slug; });
+      if (outgoing.length === 0) {
+        card.appendChild(el('div', 'entry-body', 'No relationships recorded'));
+      } else {
+        var list = el('ul', 'edges');
+        outgoing.forEach(function (edge) {
+          var row = el('li', 'edge');
+          row.appendChild(el('span', 'edge-predicate', edge.predicate));
+          row.appendChild(el('span', 'edge-arrow', '->'));
+          row.appendChild(el('span', 'grow', edge.target));
+          if (!edge.targetSlug) row.appendChild(pill('no card', 'warn'));
+          list.appendChild(row);
+        });
+        card.appendChild(list);
+      }
+      root.appendChild(card);
+    });
+    var diagnostics = (section && section.diagnostics) || [];
+    if (diagnostics.length === 0) return;
+    root.appendChild(el('div', 'panel-title', 'Card diagnostics'));
+    var issues = el('ul', 'rows');
+    diagnostics.forEach(function (diagnostic) {
+      var row = el('li', 'row');
+      row.appendChild(el('span', 'grow', diagnostic.path));
+      row.appendChild(el('span', 'dim', diagnostic.message));
+      issues.appendChild(row);
+    });
+    root.appendChild(issues);
+  };
+
   renderCore(document.getElementById('panel-core'), DATA.core);
   renderExternal(document.getElementById('panel-external'), DATA.external);
   renderHistory(document.getElementById('panel-history'), DATA.history);
   renderReflection(document.getElementById('panel-reflection'), DATA.reflection);
+  if (DATA.people) renderPeople(document.getElementById('panel-people'), DATA.people);
 
   document.getElementById('tabs').addEventListener('click', function (event) {
     var button = event.target.closest('[data-tab]');
@@ -394,8 +479,9 @@ body {
     Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (tab) {
       tab.classList.toggle('active', tab === button);
     });
-    ['core', 'external', 'history', 'reflection'].forEach(function (panel) {
-      document.getElementById('panel-' + panel).hidden = panel !== name;
+    ['core', 'external', 'history', 'reflection', 'people'].forEach(function (panel) {
+      var node = document.getElementById('panel-' + panel);
+      if (node) node.hidden = panel !== name;
     });
   });
 })();
