@@ -1,12 +1,3 @@
-294 | 
-295 |   /** Same as raw(), but a failure response throws (use for steps that must succeed). */
-296 |   async request(command, timeoutMs = 60_000) {
-297 |     const response = await this.raw(command, timeoutMs)
-298 |     if (response.success !== true) {
-299 |       throw new Error(`${command.type} failed: ${JSON.stringify(response.error ?? response)}`)
-                      ^
-error: prompt failed: "Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message."
-      at request (/Volumes/mengmotaStorage/local-workspaces/omo-wt/thread-tools-registration/packages/omo-senpi/scripts/qa/thread-tools/lib/harness.mjs:299:17)
-      at async promptAndSettle (/Volumes/mengmotaStorage/local-workspaces/omo-wt/thread-tools-registration/packages/omo-senpi/scripts/qa/thread-tools/lib/harness.mjs:322:16)
-
-Bun v1.4.0-canary.1+b58cd4685 (macOS arm64)
+PASS plugin-surface/spawn-with-built-extension spawn=senpi --mode rpc --multi-session --listen unix:///var/folders/h6/w548ypzn1k78_xqndn63y7xc0000gn/T/senpi-plugin-surface-zATAHw/.omo/agent/rpc/rpc.sock --extension /Volumes/mengmotaStorage/local-workspaces/omo-wt/thread-tools-registration/packages/omo-senpi/plugin/extensions/omo.js
+PASS plugin-surface/agent-called-thread-list assistant_messages=[{"role":"assistant","content":[{"type":"toolCall","id":"call_1","name":"thread_list","arguments":{"all_scope":true}}],"api":"openai-completions","provider":"mock","model":"mock-model","usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"reasoning":0,"totalTokens":2,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"toolUse","timestamp":1787909087575,"responseId":"chatcmpl-mock","rawStopReason":"tool_calls"},{"role":"assistant","content":[{"type":"text","text":"plugin-ready"}],"api":"openai-completions","provider":"mock","model":"mock-model","usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0,"reasoning":0,"totalTokens":2,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"stop","timestamp":1787909087601,"responseId":"chatcmpl-mock","rawStopReason":"stop"},{"role":"assistant","content":[{"type":"text","text":"plugin-ready"}],"api":"openai-completions","provider":"mock","model":"mock-model","usage":{"input":1
+PASS plugin-surface real Senpi host loaded built extension and target transcript contains a thread_list tool call
