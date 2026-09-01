@@ -1,5 +1,6 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test"
-import { existsSync, mkdirSync, rmSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { existsSync, mkdirSync, mkdtempSync, rmSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import {
@@ -12,15 +13,23 @@ import {
 } from "./storage"
 import type { OAuthTokenData } from "./storage"
 
+function expectedServerHash(serverHost: string, resource: string): string {
+  return createHash("sha256").update(`${serverHost}/${resource}`).digest("hex").slice(0, 32)
+}
+
 describe("mcp-oauth storage", () => {
-  const TEST_CONFIG_DIR = join(tmpdir(), "mcp-oauth-test-" + Date.now())
+  // mkdtempSync, never a clock-derived name: consecutive Date.now() calls in one process
+  // return the same millisecond, so sibling suites sharing this prefix collided on one
+  // directory and each teardown removed the other's live fixture. On Windows, removing an
+  // in-use tree blocks until the hook budget expires ("a beforeEach/afterEach hook timed out").
+  let TEST_CONFIG_DIR = ""
   let originalConfigDir: string | undefined
 
   beforeEach(() => {
     originalConfigDir = process.env.OPENCODE_CONFIG_DIR
     process.env.OPENCODE_CONFIG_DIR = TEST_CONFIG_DIR
     if (!existsSync(TEST_CONFIG_DIR)) {
-      mkdirSync(TEST_CONFIG_DIR, { recursive: true })
+      TEST_CONFIG_DIR = mkdtempSync(join(tmpdir(), "mcp-oauth-test-"))
     }
   })
 
@@ -35,8 +44,10 @@ describe("mcp-oauth storage", () => {
     }
   })
 
-  test("should save tokens with {host}/{resource} key and set 0600 permissions", () => {
+  test("should save tokens in per-server hash files and set 0600 permissions", () => {
     // given
+    const serverHost = "https://example.com:443"
+    const resource = "mcp/v1"
     const token: OAuthTokenData = {
       accessToken: "access-1",
       refreshToken: "refresh-1",
@@ -45,15 +56,17 @@ describe("mcp-oauth storage", () => {
     }
 
     // when
-    const success = saveToken("https://example.com:443", "mcp/v1", token)
-    const storagePath = getMcpOauthStoragePath()
-    const parsed = JSON.parse(readFileSync(storagePath, "utf-8")) as Record<string, OAuthTokenData>
+    const success = saveToken(serverHost, resource, token)
+    const storagePath = getMcpOauthStoragePath(serverHost, resource)
+    const parsed = JSON.parse(readFileSync(storagePath, "utf-8")) as OAuthTokenData
     const mode = statSync(storagePath).mode & 0o777
 
     // then
     expect(success).toBe(true)
-    expect(Object.keys(parsed)).toEqual(["example.com/mcp/v1"])
-    expect(parsed["example.com/mcp/v1"].accessToken).toBe("access-1")
+    expect(storagePath.endsWith(join("mcp-oauth", `${expectedServerHash("example.com", "mcp/v1")}.json`))).toBe(true)
+    expect(parsed.accessToken).toBe("access-1")
+    expect(parsed.refreshToken).toBe("refresh-1")
+    expect(parsed.clientInfo?.clientId).toBe("client-1")
     if (process.platform !== "win32") {
       expect(mode).toBe(0o600)
     }
@@ -104,7 +117,7 @@ describe("mcp-oauth storage", () => {
 
   test("should handle missing storage file", () => {
     // given
-    const storagePath = getMcpOauthStoragePath()
+    const storagePath = getMcpOauthStoragePath("api.example.com", "resource-a")
     if (existsSync(storagePath)) {
       rmSync(storagePath, { force: true })
     }
@@ -120,7 +133,7 @@ describe("mcp-oauth storage", () => {
 
   test("should handle invalid JSON", () => {
     // given
-    const storagePath = getMcpOauthStoragePath()
+    const storagePath = getMcpOauthStoragePath("api.example.com", "resource-a")
     const dir = join(storagePath, "..")
     if (!existsSync(dir)) {
       mkdirSync(dir, { recursive: true })
