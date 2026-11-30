@@ -19,7 +19,8 @@ import { extractSessionIdFromOutput, validateSubagentSessionId } from "./subagen
 import { resolvePreferredSessionId, resolveTaskContext } from "./task-context"
 import { isTrackedTaskChecked } from "./tool-execute-after-plan-tasks"
 import type { PendingTaskRef, SessionState, ToolExecuteAfterInput, ToolExecuteAfterOutput } from "./types"
-import { buildStandaloneVerificationReminder } from "./verification-reminders"
+import { buildStandaloneVerificationReminder, buildSubagentFailedReminder } from "./verification-reminders"
+import { subagentFailure } from "./subagent-failure"
 
 function isBackgroundLaunchOutput(output: string): boolean {
   return output.includes("Background task launched") || output.includes("Background task continued")
@@ -189,6 +190,27 @@ export async function handleSubagentCompletionAfter(input: {
     trackedTaskSession?.session_id,
   )
 
+  // A subagent that ended in an error did not complete its task (fork incident H59).
+  const failure = await subagentFailure(ctx.client, subagentSessionId ?? extractedSessionId, ctx.directory)
+  if (failure) {
+    toolOutput.output = `
+<system-reminder>
+${buildSubagentFailedReminder(currentTask?.label, preferredSessionId, failure)}
+</system-reminder>
+
+## SUBAGENT FAILED
+
+${fileChanges}
+
+---
+
+**Subagent Response:**
+
+${toolOutput.output}`
+    log(`[${HOOK_NAME}] Subagent ended in an error; reported as failed`, { sessionID: toolInput.sessionID, task: currentTask?.key, failure })
+    return
+  }
+
   const originalResponse = toolOutput.output
   if (sessionState) {
     if (sessionState.activeContinuationPlanPath !== undefined
@@ -196,9 +218,9 @@ export async function handleSubagentCompletionAfter(input: {
       sessionState.verifiedTaskKeys = undefined
     }
   }
+  const isTaskChecked = currentTask ? isTrackedTaskChecked(planPath, currentTask.key) : false
   const isAlreadyVerified = currentTask
-    ? isTrackedTaskChecked(planPath, currentTask.key)
-      || sessionState?.verifiedTaskKeys?.has(currentTask.key) === true
+    ? isTaskChecked || sessionState?.verifiedTaskKeys?.has(currentTask.key) === true
     : false
   const reminderDecision = await buildSubagentCompletionReminder({
     ctx,
@@ -210,6 +232,7 @@ export async function handleSubagentCompletionAfter(input: {
     currentTask,
     sessionState,
     isAlreadyVerified,
+    isTaskChecked,
     autoCommit,
   })
 

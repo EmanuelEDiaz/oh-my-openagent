@@ -234,3 +234,23 @@ Do NOT re-verify finished work.
 Read the plan file now and proceed to the next unchecked \`- [ ]\` task.
 If no unchecked tasks remain, the plan is complete - run the Final Verification Wave.`
 }
+
+/** A result came back for a task the lead has not marked yet (fork incident H59: it used to be told "already marked complete"). */
+export function buildVerificationReturnedDirective(planName: string, taskLabel: string): string {
+  return `
+**RESULT RETURNED FOR TASK ${taskLabel} - NOT MARKED YET**
+
+Task \`${taskLabel}\` in \`.omo/plans/${planName}.md\` is still unchecked. Read the result above: if it confirms the
+work, mark the checkbox now and move on; if it does not, fix the task before marking anything.`
+}
+
+/** The subagent ended in an error (fork incident H59: a network error was presented as completed work). */
+export function buildSubagentFailedReminder(taskLabel: string | undefined, sessionId: string | undefined, error: string): string {
+  const resume = sessionId ? `\`task(task_id="${sessionId}", prompt="Continue from where you stopped; check what you already wrote first")\`` : "a new delegation"
+  return `
+**SUBAGENT FAILED - TASK ${taskLabel ?? ""} IS NOT DONE**
+
+The subagent stopped with an error: ${error}
+Nothing it did is verified. Check what it wrote before the error, then resume it with ${resume}, or retry.
+Do NOT mark the checkbox and do NOT advance to the next task.`
+}

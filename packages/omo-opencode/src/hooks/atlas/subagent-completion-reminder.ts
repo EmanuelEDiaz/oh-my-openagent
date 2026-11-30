@@ -4,6 +4,7 @@ import { readFinalWavePlanState } from "./final-wave-plan-state"
 import type { SessionState } from "./types"
 import {
   buildAdvanceDirective,
+  buildVerificationReturnedDirective,
   buildCompletionGate,
   buildFinalWaveApprovalReminder,
   buildMissingVerdictEscalation,
@@ -35,6 +36,8 @@ export async function buildSubagentCompletionReminder(input: {
   readonly currentTask: CurrentTask
   readonly sessionState: SessionState | undefined
   readonly isAlreadyVerified: boolean
+  /** The task's checkbox is checked in the plan; only then is it "already complete" (fork incident H59). */
+  readonly isTaskChecked?: boolean
   readonly autoCommit: boolean
 }): Promise<ReminderDecision> {
   const shouldPauseForApproval = input.sessionState
@@ -109,7 +112,10 @@ export async function buildSubagentCompletionReminder(input: {
 
   if (input.isAlreadyVerified) {
     return {
-      leadReminder: buildAdvanceDirective(input.planName),
+      // Unchecked: a result (often the verifier's) came back; telling the lead it is "already marked complete" was false.
+      leadReminder: input.isTaskChecked === false && input.currentTask
+        ? buildVerificationReturnedDirective(input.planName, input.currentTask.label)
+        : buildAdvanceDirective(input.planName),
       followupReminder: null,
       isFinalWaveTask,
       isMissingFinalWaveVerdict,
