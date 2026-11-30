@@ -42,3 +42,40 @@ Nada se borró (852 archivos). El usuario decidió dejar sus libros para repetir
 - Banco: caso nuevo "recado" (fixture con una carpeta de archivos, series y duplicados exactos y casi exactos): tiempo,
   peticiones al modelo y corrección (nada perdido, solo duplicados exactos borrados), antes/después. En el ASUS.
 - QA real: la misma petición en la TUI sobre el fixture.
+
+## H60 — Explicaciones en llano (pedido del usuario 30-11-2026: "la explicación de este da asco, investiga")
+Va en esta misma rama (decisión del usuario): toca las mismas skills y se mide con el mismo caso del banco.
+
+### Investigado (lo que hay hoy)
+El usuario señaló las tres explicaciones de la sesión de los libros y "otras":
+- **Resumen del plan**: `ulw-plan/scripts/plan-templates.mjs:107-124` fija etiquetas en inglés ("Who this is for and
+  what changes for them", "What you'll get", "Your next move"…) y pide "Plain English"; el resultado mezcla inglés y
+  español y frases de folleto ("Para ti, que hoy buscas un libro entre más de ochocientos archivos amontonados…").
+- **Avisos al planificar**: `ulw-plan/SKILL.md` obliga a anunciar "ULW-PLAN MODE ENABLED!", las filas IS/GAP y el
+  veredicto de intención; los mensajes hablan del método ("Metis encontró 6 blockers", "esqueleto creado").
+- **Respuesta de Atlas** a "¿por qué no solo organizas en carpetas?": defiende el método con jerga ("todos 1-3",
+  SHA-256, `cmp -s`, "manifiesto") en vez de responder en una frase y ofrecer el camino corto.
+
+### Propuesta (aprobada el 30-11-2026)
+1. Resumen del plan en el idioma del usuario y en llano: etiquetas traducidas; qué pasará con sus cosas, con números
+   concretos; sin nombres internos (pasos numerados, oleadas, agentes, herramientas, ids IS/GAP); ~6 líneas máx.; la
+   siguiente acción como una pregunta sencilla.
+2. **Anuncios internos → una línea llana** (decisión del usuario): en lugar de la marca "ULW-PLAN MODE ENABLED!", las
+   filas IS/GAP y el veredicto, una frase al empezar con qué va a hacer y si va a preguntar algo; lo interno queda en
+   los archivos del plan. (Antes de quitar la marca, comprobar si algún código o prueba la usa como señal.)
+3. Avisos de progreso sobre el efecto en las cosas del usuario, no sobre el método.
+4. Responder primero: ante una pregunta o queja, la respuesta en una frase; si pide simplificar, el camino corto (H59-3).
+
+### Reutiliza / modifica / nuevo
+- Modifica: `plan-templates.mjs` (y `scaffold-plan.mjs` si comprueba las cabeceras: `## TL;DR (For humans)` es la marca
+  que usa para reconocer un plan, así que la cabecera técnica se conserva y se traducen las etiquetas visibles),
+  `ulw-plan/SKILL.md` y referencias, `ulw-execute/SKILL.md`.
+- Integración: copia de Codex regenerada con `packages/omo-codex/plugin/scripts/sync-skills.mjs` (y sus pruebas de
+  deriva); Senpi recibe `ulw-execute` compartido.
+- Nuevo: evaluador del banco que cuenta jerga interna en lo que el agente dice al usuario (pasos numerados, oleadas,
+  Metis/Momus, IS-/GAP-, `cmp -s`, boulder…) y etiquetas en inglés dentro de un texto en español; informativo,
+  antes/después.
+
+### Cómo se prueba
+- Sin pruebas de contrato de prosa (prohibidas); las cabeceras que lee código (`scaffold-plan.mjs`) sí tienen prueba.
+- Banco: el caso "recado" de H59 con el evaluador de jerga, antes/después; QA real en la TUI sobre el fixture.
